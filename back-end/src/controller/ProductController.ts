@@ -1,8 +1,16 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { prisma } from "../db.js";
+import {
+  removeProductImage,
+  uploadProductImage,
+} from "../services/productImageStorage.js";
 
 const deleteProductParamsSchema = z.object({
+  id: z.coerce.number().int().positive(),
+});
+
+const productImageParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
 });
 
@@ -20,6 +28,8 @@ const createProductSchema = z.object({
 });
 
 export const createProduct = async (req: Request, res: Response) => {
+  let uploadedImage: Awaited<ReturnType<typeof uploadProductImage>> | undefined;
+
   try {
     console.log("BODY:", req.body);
     console.log("FILE:", req.file);
@@ -43,7 +53,7 @@ export const createProduct = async (req: Request, res: Response) => {
 
     const { name, description, price, category } = parsedBody.data;
 
-    const img = `/${req.file.filename}`;
+    uploadedImage = await uploadProductImage(req.file);
 
     const product = await prisma.product.create({
       data: {
@@ -51,7 +61,7 @@ export const createProduct = async (req: Request, res: Response) => {
         description,
         price,
         category,
-        img,
+        img: uploadedImage.url,
       },
     });
 
@@ -60,10 +70,76 @@ export const createProduct = async (req: Request, res: Response) => {
       product,
     });
   } catch (error) {
+    if (uploadedImage) {
+      try {
+        await removeProductImage(uploadedImage.path);
+      } catch (cleanupError) {
+        console.error("Erro ao remover imagem após falha no cadastro:", cleanupError);
+      }
+    }
+
     console.error("Erro ao criar produto:", error);
 
     return res.status(500).json({
       message: "Erro ao criar produto.",
+    });
+  }
+};
+
+export const updateProductImage = async (req: Request, res: Response) => {
+  let uploadedImage: Awaited<ReturnType<typeof uploadProductImage>> | undefined;
+
+  try {
+    const parsedParams = productImageParamsSchema.safeParse(req.params);
+
+    if (!parsedParams.success) {
+      return res.status(400).json({
+        message: "ID do produto inválido.",
+        errors: parsedParams.error.flatten().fieldErrors,
+      });
+    }
+
+    if (!req.file) {
+      return res.status(400).json({
+        message: "A imagem do produto é obrigatória.",
+      });
+    }
+
+    const { id } = parsedParams.data;
+    const existingProduct = await prisma.product.findUnique({
+      where: { id },
+    });
+
+    if (!existingProduct) {
+      return res.status(404).json({
+        message: "Produto não encontrado.",
+      });
+    }
+
+    uploadedImage = await uploadProductImage(req.file);
+
+    const product = await prisma.product.update({
+      where: { id },
+      data: { img: uploadedImage.url },
+    });
+
+    return res.status(200).json({
+      message: "Imagem do produto atualizada com sucesso.",
+      product,
+    });
+  } catch (error) {
+    if (uploadedImage) {
+      try {
+        await removeProductImage(uploadedImage.path);
+      } catch (cleanupError) {
+        console.error("Erro ao remover imagem após falha na atualização:", cleanupError);
+      }
+    }
+
+    console.error("Erro ao atualizar imagem do produto:", error);
+
+    return res.status(500).json({
+      message: "Erro ao atualizar imagem do produto.",
     });
   }
 };

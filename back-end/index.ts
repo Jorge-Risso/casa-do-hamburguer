@@ -6,7 +6,7 @@ import { router } from "./src/routes.js";
 import path from "path";
 
 const app = express();
-app.use(express.static(path.resolve("public")));
+app.use("/public", express.static(path.resolve("public")));
 
 const allowedOrigins = [
   "http://localhost:5173",

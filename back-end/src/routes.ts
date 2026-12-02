@@ -13,6 +13,7 @@ import {
   getProducts,
   deleteProduct,
   createProduct,
+  updateProductImage,
 } from "./controller/ProductController.js";
 import {
   getCartItems,
@@ -43,6 +44,15 @@ router.post(
   upload.single("img"),
   createProduct,
 );
+
+router.patch(
+  "/products/:id/image",
+  authMiddleware,
+  adminMiddleware,
+  upload.single("img"),
+  updateProductImage,
+);
+
 router.delete(
   "/product-delete/:id",
   authMiddleware,

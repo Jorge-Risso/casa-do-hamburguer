@@ -9,7 +9,7 @@ Projeto full-stack — backend em Node.js + Prisma e frontend em Vite + React/Ty
 
 ## Requisitos
 
-- Node.js 18+ (ou LTS atual)
+- Node.js 22+ (requisito do Supabase Storage)
 - npm ou yarn
 
 ## Configuração
@@ -39,7 +39,19 @@ npx prisma migrate deploy
 npx prisma generate
 ```
 
-4. Rodar em desenvolvimento:
+## Imagens dos produtos
+
+Crie no Supabase Storage um bucket público chamado `product-images`. Configure
+`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e `SUPABASE_STORAGE_BUCKET` no
+ambiente privado do backend (por exemplo, nas variáveis do serviço no Render).
+Nunca coloque a chave `service_role` no frontend ou no GitHub.
+
+As imagens antigas salvas no disco temporário do servidor não são migradas
+automaticamente. Depois do deploy, entre como administrador e use **Alterar
+imagem** em cada produto para reenviar o arquivo; os demais dados do produto
+serão preservados.
+
+## Rodar em desenvolvimento
 
 ```powershell
 # backend

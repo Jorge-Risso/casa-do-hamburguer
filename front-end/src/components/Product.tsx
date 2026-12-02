@@ -6,9 +6,10 @@ import { formatterPrice } from "../utils/formatterPrice";
 
 import { UserContext } from "../contexts/UserContext";
 
-import { useContext, useState } from "react";
+import { useContext, useRef, useState } from "react";
 
 import { CartItemsContext } from "../contexts/CartItemsContext";
+import { getProductImageUrl } from "../utils/getProductImageUrl";
 
 type ProductProps = ProductType & {
   onDelete: (id: number) => void;
@@ -31,6 +32,63 @@ const Product = ({
     "success",
   );
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [imageUrl, setImageUrl] = useState(() => getProductImageUrl(img));
+  const imageInputRef = useRef<HTMLInputElement>(null);
+
+  const handleUpdateImage = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+
+    if (!file) return;
+
+    try {
+      setIsUploadingImage(true);
+      setFeedbackMessage("");
+
+      const formData = new FormData();
+      formData.append("img", file);
+
+      const response = await fetch(
+        `${import.meta.env.VITE_API_URL}/products/${id}/image`,
+        {
+          method: "PATCH",
+          credentials: "include",
+          body: formData,
+        },
+      );
+      const data: {
+        message?: string;
+        product?: { img?: string };
+      } | null = await response.json().catch(() => null);
+      const updatedImagePath = data?.product?.img;
+
+      if (!response.ok || typeof updatedImagePath !== "string") {
+        throw new Error(
+          data?.message || "Não foi possível atualizar a imagem.",
+        );
+      }
+
+      setImageUrl(getProductImageUrl(updatedImagePath));
+      setFeedbackType("success");
+      setFeedbackMessage("Imagem atualizada com sucesso!");
+      setShowAddedMessage(true);
+      window.setTimeout(() => setShowAddedMessage(false), 1800);
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : "Erro ao atualizar a imagem.";
+
+      setFeedbackType("error");
+      setFeedbackMessage(errorMessage);
+      setShowAddedMessage(true);
+      window.setTimeout(() => setShowAddedMessage(false), 1800);
+    } finally {
+      setIsUploadingImage(false);
+      input.value = "";
+    }
+  };
 
   const handleDeleteProduct = async (id: number) => {
     if (isDeleting) return;
@@ -158,11 +216,26 @@ const Product = ({
 
   return (
     <div className="product-card">
-      <img
-        className="product-image"
-        src={`${import.meta.env.VITE_API_URL}${img}`}
-        alt={name}
-      />
+      <img className="product-image" src={imageUrl} alt={name} />
+      {user?.type === "admin" && (
+        <>
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handleUpdateImage}
+          />
+          <button
+            type="button"
+            disabled={isUploadingImage}
+            className="mt-2 cursor-pointer rounded-full border border-white/10 bg-[#1f1917]/90 px-3 py-1.5 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-70"
+            onClick={() => imageInputRef.current?.click()}
+          >
+            {isUploadingImage ? "Enviando..." : "Alterar imagem"}
+          </button>
+        </>
+      )}
 
       <div className="product-info">
         <div className="product-header">
