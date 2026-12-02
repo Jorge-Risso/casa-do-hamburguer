@@ -104,6 +104,7 @@ const Product = ({
         `${import.meta.env.VITE_API_URL}/product-delete/${id}`,
         {
           method: "DELETE",
+          credentials: "include",
         },
       );
 
