@@ -31,14 +31,9 @@ export const createProduct = async (req: Request, res: Response) => {
   let uploadedImage: Awaited<ReturnType<typeof uploadProductImage>> | undefined;
 
   try {
-    console.log("BODY:", req.body);
-    console.log("FILE:", req.file);
-
     const parsedBody = createProductSchema.safeParse(req.body);
 
     if (!parsedBody.success) {
-      console.log("ERROS ZOD:", parsedBody.error.flatten());
-
       return res.status(400).json({
         message: "Dados do produto inválidos.",
         errors: parsedBody.error.flatten().fieldErrors,
@@ -146,13 +141,9 @@ export const updateProductImage = async (req: Request, res: Response) => {
 
 export const getProducts = async (req: Request, res: Response) => {
   try {
-    const products = await prisma.product.findMany({});
-
-    if (products.length === 0) {
-      return res.status(404).json({
-        message: "Não foram encontrados produtos.",
-      });
-    }
+    const products = await prisma.product.findMany({
+      where: { isActive: true },
+    });
 
     return res.status(200).json({
       products,
@@ -185,23 +176,40 @@ export const deleteProduct = async (req: Request, res: Response) => {
       },
     });
 
-    if (!findProduct) {
+    if (!findProduct || !findProduct.isActive) {
       return res.status(404).json({
         message: "Produto não encontrado.",
       });
     }
 
-    await prisma.product.delete({
-      where: {
-        id,
-      },
+    await prisma.$transaction(async (transaction) => {
+      await transaction.product.update({
+        where: { id },
+        data: { isActive: false },
+      });
+
+      await transaction.cartItem.deleteMany({
+        where: { productId: id },
+      });
     });
 
     return res.json({
-      message: `Produto com id ${id} deletado com sucesso!`,
+      message: "Produto arquivado com sucesso.",
     });
   } catch (error) {
     console.error("Erro ao deletar produto:", error);
+
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "P2003"
+    ) {
+      return res.status(409).json({
+        message:
+          "Não foi possível arquivar este produto devido a um vínculo no banco de dados.",
+      });
+    }
 
     return res.status(500).json({
       message: "Erro no servidor!",

@@ -26,6 +26,7 @@ model Product {
   price       Float
   category    String
   img         String
+  isActive    Boolean    @default(true)
   createdAt   DateTime   @default(now())
   cartItems   CartItem[] // para relacionamentos 1-N
   orderItems  OrderItem[]
